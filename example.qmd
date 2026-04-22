@@ -1,0 +1,23 @@
+---
+title: "<< Project title >>"
+date: "`r format(Sys.time(), '%Y-%m-%d')`"
+execute: 
+  echo: false
+fig-height: 4
+fig-width: 8
+format: 
+  docx:
+    df-print: kable
+    toc: false
+    reference-doc: "public_data/output_template.docx"
+editor: source  
+---
+
+```{r setup, include=FALSE}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+theme_set(theme_minimal())
+```
+
+
