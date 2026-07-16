@@ -5,6 +5,7 @@ execute:
   echo: false
 fig-height: 4
 fig-width: 8
+format: pdf
 editor: source  
 ---
 
@@ -14,6 +15,11 @@ library(tidyr)
 library(readr)
 library(ggplot2)
 theme_set(theme_minimal())
+
+fig_dir <- "cache"
+if(!dir.exists(fig_dir)) {
+  dir.create(fig_dir)
+}
 ```
 
 
@@ -36,19 +42,15 @@ data <- read_csv("review_data.csv", col_types = cols(
   classification_note = col_character(),
   multiverse_inferential = col_logical(),
   multiverse_reflective = col_logical(),
-  multiverse_type_snippets = col_character(),
   multiverse_size = col_integer(),
   all_results_identical = col_logical(),
   results_differences_explained = col_logical(),
   any_analysis_evaluation = col_logical(),
-  highlight_evaluate_snippet = col_character(),
   interpretation_frequency = col_logical(),
   interpretation_possibilistic = col_logical(),
-  interpretation_snippet = col_character(),
   results_traceable_to_universes = col_logical(),
   visualisation_untraceable = col_logical(),
-  visualisation_untraceable_qualitative_differences = col_logical(),
-  tracing_visualisation_notes = col_character()
+  visualisation_untraceable_qualitative_differences = col_logical()
 ))
 ```
 
@@ -59,7 +61,7 @@ report_prop <- function(x) {
   if(any(is.na(x))) {
     warning("NAs")
   }
-  paste0(sum(x, na.rm = TRUE), " (", scales::percent(mean(x, na.rm = TRUE), accuracy = 0.1), ")")
+  paste0(sum(x, na.rm = TRUE), " (", scales::percent(mean(x, na.rm = TRUE), accuracy = 0.1, suffix = "\\%"), ")")
 }
 
 no_duplicates <- data |> filter(!duplicate)
@@ -67,7 +69,7 @@ accessible <- no_duplicates |> filter(access_fulltext)
 research_only <- accessible |> filter(is_research)
 multiverses <- research_only |> filter(perform_multiverse)
 
-n_duplicates <- sum(data$duplicate, na.rm = TRUE)
+n_duplicates <- sum(data$duplicate)
 n_inaccessible <- sum(!no_duplicates$access_fulltext)
 n_nonresearch <- sum(!accessible$is_research)
 n_no_multiverse <- sum(!research_only$perform_multiverse)
@@ -78,32 +80,36 @@ if(check_n != nrow(data)) {
 }
 cat("We obtained ", nrow(data), " entries, and removed ",  n_duplicates, " duplicates, ", n_inaccessible, " entries where we could not access the fulltext, ",
     n_nonresearch , " entries that were not research (e.g. public peer reviews) and ", n_no_multiverse, " that did not perform any previously unreported multiverse analysis. ",
-    "This left us with ", nrow(multiverses), " papers with an original multiverse.",  sep = "")
+    "This left us with ", nrow(multiverses), " papers with an original multiverse. ",  sep = "")
 
 stopifnot(sum(multiverses$multiverse_inferential & multiverses$multiverse_reflective, na.rm = TRUE) == 0)
 stopifnot(sum(!multiverses$multiverse_inferential & !multiverses$multiverse_reflective, na.rm = TRUE) == 0)
 
-cat("In ", report_prop(multiverses$multiverse_inferential), " studies multiverse was used as an inferential/persuasive tool.")
+cat("In ", report_prop(multiverses$multiverse_inferential), " studies multiverse was used as an inferential/persuasive tool. ")
 
 stopifnot(sum(!multiverses$interpretation_frequency & !multiverses$interpretation_possibilistic, na.rm = TRUE) == 0)
-cat("Frequency interpretation of the interpretation was very common --- ", report_prop(multiverses$interpretation_frequency & !multiverses$interpretation_possibilistic), " studies relied exclusively on a frequency interpretation",
-    " and further ", report_prop(multiverses$interpretation_frequency & multiverses$interpretation_possibilistic), " studies employed frequency interpretation alongside a possibilistic one.")
+cat("Probabilistic interpretation of the interpretation was very common --- ", report_prop(multiverses$interpretation_frequency & !multiverses$interpretation_possibilistic), " studies relied exclusively on a probabilistic interpretation",
+    " and further ", report_prop(multiverses$interpretation_frequency & multiverses$interpretation_possibilistic), " studies employed probabilistic interpretation alongside a possibilistic one. ")
 
-cat("In ", report_prop(!multiverses$results_traceable_to_universes), " studies there was no way to trace reported/visualised results to individual universes and ",
-   report_prop(multiverses$visualisation_untraceable), " studies contained at least one visualisation/table where results could not be traced. Of those, ", report_prop(multiverses$visualisation_untraceable_qualitative_differences[multiverses$visualisation_untraceable]), " reported qualitative differences between universes that were indistinguishible in the visualisation/table.")
+cat("In ", report_prop(!multiverses$results_traceable_to_universes), " studies there was no way to trace reported/visualized results to individual universes and ",
+   report_prop(multiverses$visualisation_untraceable), " studies contained at least one visualization/table where results could not be traced. Of those, ", report_prop(multiverses$visualisation_untraceable_qualitative_differences[multiverses$visualisation_untraceable]), " reported qualitative differences between universes that were indistinguishable in the visualization/table. ")
 
 cat(report_prop(multiverses$all_results_identical), " studies claim all universes produced qualitatively equivalent results, of the remaining ", report_prop(multiverses$results_differences_explained[!multiverses$all_results_identical]), " studies highlight which choices they believe are the most important drivers of the",
-    " differences in results. Only ", report_prop(multiverses$any_analysis_evaluation), " studies make any attempt to evaluate which universes are better than others (e.g. fit to data, violated assumptions).")
+    " differences in results. Only ", report_prop(multiverses$any_analysis_evaluation), " studies make any attempt to evaluate which universes are better than others (e.g. fit to data, violated assumptions). ")
+```
+
+```{r}
+multiverses |> filter(grepl("Cantone", authorships.author.display_name))
 ```
 
 
 ```{r}
 for_summary <- multiverses |> 
   transmute(Group = if_else(multiverse_inferential, "Inferential", "Reflective"),
-            "Frequentist interpretation only" = interpretation_frequency & !interpretation_possibilistic,
-            "Frequentist and possibilistic interpretation" = interpretation_frequency & interpretation_possibilistic,
+            "Probabilistic interpretation only" = interpretation_frequency & !interpretation_possibilistic,
+            "Probabilistic and possibilistic interpretation" = interpretation_frequency & interpretation_possibilistic,
             "No way to trace results to universes" = !results_traceable_to_universes,
-            "At least one visualisation untraceable" = visualisation_untraceable,
+            "At least one visualization untraceable" = visualisation_untraceable,
             "--- of those with qualitative differences" = if_else(visualisation_untraceable, visualisation_untraceable_qualitative_differences, NA),
             "All results qualitatively identical" = all_results_identical,
             "--- of the remaining explain differences" = if_else(all_results_identical, NA, results_differences_explained),
@@ -111,12 +117,16 @@ for_summary <- multiverses |>
             )
 
 gtsummary::tbl_summary(for_summary, by = Group) |> gtsummary::add_overall(col_label = "**All studies**  \nN = {style_number(N)}")
+
+
 ```
 
 
 ```{r}
-multiverses |> 
-  mutate(size_group = floor(log10(multiverse_size)),
+fig_size <- multiverses |> 
+  mutate(
+    Use = factor(if_else(multiverse_inferential, "Inferential", "Reflective"), levels = c("Reflective", "Inferential")),
+    size_group = floor(log10(multiverse_size)),
          size_group_label = case_when(
            is.na(size_group) ~ "NA",
            size_group < 3 ~ paste0(10^size_group, " - ", 10^(size_group + 1)),
@@ -124,8 +134,12 @@ multiverses |>
            TRUE ~ paste0(10^(size_group - 6), "M - ", 10^(size_group - 5), "M")
            ),
          size_group_label = forcats::fct_reorder(size_group_label, replace_na(size_group, 0))) |> 
-ggplot() + aes(x = size_group_label)  + geom_bar() + scale_x_discrete("Multiverse size") +
-  scale_y_continuous(breaks = 2:8)
+ggplot() + aes(x = size_group_label, fill = Use, color = Use)  + geom_bar() + scale_x_discrete("Multiverse size") +
+  scale_y_continuous(breaks = 2:8)  + scale_fill_brewer(type = "qual", palette = 2) + scale_color_brewer(type = "qual", palette = 2)
+
+fig_size
+
+ggsave(fig_size, file = file.path(fig_dir, "fig_size.pdf"), width = 7, height = 3)
 ```
 
 
